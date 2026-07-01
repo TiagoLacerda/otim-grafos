@@ -27,9 +27,9 @@ make tests
 
 Recebe um mapa no formato Moving AI. Use `W` para desenhar obstáculos, `X` para
 apagar, `S`/`E` para posicionar origem/destino, o botão do meio para mover a
-câmera e a roda do mouse para alterar o zoom.
+câmera e a roda do mouse para alterar a ampliação.
 
-### Seleção dos pares do benchmark
+### Seleção dos pares do teste de desempenho
 
 ```powershell
 .\benchmark_mapper.exe assets\datasets\bg512-map
@@ -38,7 +38,7 @@ câmera e a roda do mouse para alterar o zoom.
 Recebe a pasta com os mapas e acrescenta os pares selecionados a
 `assets/benchmark_points.csv`. Os controles são exibidos na própria janela.
 
-### Execução do benchmark
+### Execução do teste de desempenho
 
 ```powershell
 .\benchmark_runner.exe assets\benchmark_points.csv
@@ -53,7 +53,8 @@ sobrescreve `assets/benchmark_results.csv` com os resultados.
 .\benchmark_reader.exe assets\benchmark_results.csv
 ```
 
-Leia primeiro `found`: resultados de algoritmos com taxas de sucesso diferentes
-não são diretamente equivalentes. Nas comparações com o A* clássico, razões
-menores que 1 indicam melhora; em `turns +/-`, valores negativos indicam menos
-curvas. As tabelas de vitórias contam em quantos pares cada métrica melhorou.
+Leia primeiro `found` (caminhos encontrados): resultados de algoritmos com taxas
+de sucesso diferentes não são diretamente equivalentes. Nas comparações com o
+A* clássico, razões menores que 1 indicam melhora; em `turns +/-` (diferença no
+número de curvas), valores negativos são melhores. As tabelas de vitórias contam
+em quantos pares cada métrica melhorou.
