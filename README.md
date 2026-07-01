@@ -1,0 +1,59 @@
+# Variações do A*
+
+Implementação e comparação de variantes do A* em mapas de grade.
+
+## Requisitos e compilação
+
+Requer GNU Make, g++ e raylib instalada em `C:/raylib/raylib/src`.
+
+```powershell
+make build benchmark_mapper benchmark_runner benchmark_reader
+```
+
+Para compilar e executar os testes:
+
+```powershell
+make tests
+.\tests.exe
+```
+
+## Ferramentas
+
+### Visualizador interativo
+
+```powershell
+.\main.exe assets\datasets\bg512-map\AR0011SR.map
+```
+
+Recebe um mapa no formato Moving AI. Use `W` para desenhar obstáculos, `X` para
+apagar, `S`/`E` para posicionar origem/destino, o botão do meio para mover a
+câmera e a roda do mouse para alterar o zoom.
+
+### Seleção dos pares do benchmark
+
+```powershell
+.\benchmark_mapper.exe assets\datasets\bg512-map
+```
+
+Recebe a pasta com os mapas e acrescenta os pares selecionados a
+`assets/benchmark_points.csv`. Os controles são exibidos na própria janela.
+
+### Execução do benchmark
+
+```powershell
+.\benchmark_runner.exe assets\benchmark_points.csv
+```
+
+Recebe o CSV de pares, carrega os mapas de `assets/datasets/bg512-map` e
+sobrescreve `assets/benchmark_results.csv` com os resultados.
+
+### Leitura dos resultados
+
+```powershell
+.\benchmark_reader.exe assets\benchmark_results.csv
+```
+
+Leia primeiro `found`: resultados de algoritmos com taxas de sucesso diferentes
+não são diretamente equivalentes. Nas comparações com o A* clássico, razões
+menores que 1 indicam melhora; em `turns +/-`, valores negativos indicam menos
+curvas. As tabelas de vitórias contam em quantos pares cada métrica melhorou.

@@ -1,0 +1,280 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+\usepackage{graphicx,url}
+\usepackage[utf8]{inputenc}
+\usepackage[brazilian]{babel}
+
+\sloppy
+
+\title{Variações do Algoritmo A* em Mapas de Jogos}
+
+\author{Tiago Lacerda\inst{1}}
+
+\address{Instituto de Computação -- Universidade Federal Fluminense (UFF)\\
+  \email{tiagomlbrasil@gmail.com}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+  This work presents an implementation and experimental comparison of selected
+  A* variants for path planning on grid maps. The implementation focuses on
+  variants described in the review by Xuan, Hung and Thang, using game maps as
+  static navigation environments. The implemented variants include classic A*,
+  guideline-based evaluation functions, adaptive heuristic weighting,
+  bidirectional search and path smoothing. Experimental results are compared
+  with the trends reported in the reference review, highlighting both
+  consistent behavior and differences caused by the dataset, parameter choices
+  and simplifications adopted in this implementation.
+\end{abstract}
+
+\begin{resumo}
+  Este trabalho apresenta a implementação e comparação experimental de algumas
+  variações do algoritmo A* para planejamento de caminhos em mapas em grade. A
+  implementação se concentra em variantes descritas na revisão de Xuan, Hung e
+  Thang, utilizando mapas de jogos como ambientes estáticos de navegação. Foram
+  implementadas versões com função de avaliação guiada, pesos heurísticos
+  adaptativos, busca bidirecional e suavização de caminho. Os resultados obtidos
+  são comparados com as tendências reportadas no artigo de referência,
+  destacando tanto comportamentos compatíveis quanto diferenças causadas pelo
+  conjunto de mapas, pelas escolhas de parâmetros e pelas simplificações da
+  implementação.
+\end{resumo}
+
+\section{Introdução}
+
+O planejamento de caminhos em mapas discretos aparece em jogos, robótica,
+simuladores e ferramentas de navegação. Em uma representação por grade, cada
+célula livre pode ser tratada como um vértice de um grafo, enquanto movimentos
+entre células vizinhas correspondem a arestas com custo. Nesse modelo, encontrar
+um caminho entre uma origem e um destino equivale a buscar uma sequência de
+células livres que evite obstáculos e minimize algum critério de custo.
+
+O algoritmo de Dijkstra resolve esse problema explorando os vértices em ordem de
+custo acumulado desde a origem. Ele é completo e ótimo quando os custos das
+arestas são não negativos, mas não utiliza informação sobre a posição do
+objetivo. O A* pode ser entendido como uma extensão informada dessa busca. Em
+vez de ordenar a fronteira apenas pelo custo acumulado \(g(n)\), o algoritmo usa
+a função de avaliação
+\[
+  f(n) = g(n) + h(n),
+\]
+em que \(h(n)\) estima o custo restante até o objetivo. Quando \(h(n)=0\), A*
+se reduz ao comportamento de Dijkstra. Quando \(h(n)\) é admissível e
+consistente, o algoritmo preserva otimalidade enquanto tende a explorar uma
+região menor do mapa.
+
+
+Neste trabalho, o A* foi implementado para mapas em grade com vizinhança de
+oito movimentos, custo diagonal \(\sqrt{2}\) e heurística octile na versão base.
+Também foram desenvolvidos uma visualização interativa e um benchmark sobre um
+conjunto de mapas, com registro de tempo de execução, número de nós expandidos,
+comprimento do caminho e medidas de suavidade. A implementação foi orientada
+por uma revisão recente \cite{xuan2025review}, que organiza melhorias do A* em
+grupos como funções heurísticas modificadas, pesos adaptativos, suavização
+geométrica e integrações híbridas.
+
+\section{Variantes Implementadas}
+
+A versão base do projeto é o A* tradicional. Ela usa \(f(n)=g(n)+h(n)\), com
+\(h(n)\) calculada pela distância octile, e serve como referência para as demais
+variações. Essa versão é importante não apenas como linha de base, mas também
+como forma de isolar o efeito de cada alteração: quando uma variante muda o
+peso da heurística, adiciona um termo geométrico ou restringe a vizinhança, a
+comparação direta com o A* clássico torna a consequência mais visível.
+
+A variante 1.3 \cite{tang2021improved} pertence ao grupo de algoritmos guiados
+por uma linha entre origem e destino. A função de avaliação usada no artigo é
+\[
+  f(n) = g(n) + h(n) + C(n),
+\]
+em que \(C(n)\) mede a distância perpendicular entre o nó atual e a linha guia.
+Na implementação, esse termo foi calculado como distância ponto-reta. A busca
+também foi feita de forma bidirecional, como descrito na revisão.
+
+A variante 1.6 \cite{zhang2023global} usa uma ideia próxima, mas introduz um
+peso \(\lambda\) sobre o desvio em relação ao eixo principal:
+\[
+  f(n) = g(n) + h(n) + \lambda d(n).
+\]
+Como a revisão não fornece uma regra fechada para modular \(\lambda\), foi usada
+uma aproximação baseada na densidade local de obstáculos. Assim, regiões mais
+congestionadas aumentam a influência do termo de desvio. O caminho final passa
+por uma busca bidirecional e uma etapa de suavização discreta, que remove pontos
+intermediários quando há linha de visão livre entre dois pontos mais distantes.
+
+A variante 1.7 \cite{han2023mobile} pertence ao grupo de pesos heurísticos
+adaptativos. Sua avaliação tem a forma
+\[
+  f(n) = g(n) + W h(n).
+\]
+Neste projeto, \(W\) foi implementado por faixas de distância ao objetivo, de
+forma que nós mais distantes recebam maior peso heurístico. Além disso, essa
+variante restringe a vizinhança a cinco direções mais alinhadas ao vetor inicial
+entre origem e destino. Essa escolha reduz o espaço de busca, mas também torna o
+algoritmo menos completo: em mapas onde o caminho exige inicialmente andar
+contra a direção global do objetivo, a busca pode deixar de encontrar uma rota
+existente. Quando uma rota é encontrada, aplica-se ainda a suavização discreta
+por linha de visão usada nas demais variantes com pós-processamento.
+
+A variante 1.8 \cite{yin2024improved} adiciona um custo angular:
+\[
+  f(n) = g(n) + h(n) + \mu c(n).
+\]
+O termo \(c(n)\) penaliza desalinhamento entre a direção associada ao nó atual e
+a direção global do caminho. Na implementação, \(\mu\) foi mantido fixo, pois a
+revisão não especifica uma regra de adaptação. Assim como em 1.6, o caminho
+gerado passa por uma suavização por linha de visão, que cumpre o papel prático
+de reduzir pontos redundantes, embora não seja uma B-spline cúbica como no
+artigo original.
+
+Por fim, a variante 1.10 \cite{zhang2025path} usa um peso heurístico dependente
+da distância ao objetivo:
+\[
+  f(n) = g(n) + \frac{R+r}{R}h(n),
+\]
+em que \(R\) é a distância entre origem e destino e \(r\) é a distância entre o
+nó atual e o objetivo. A implementação utiliza distância euclidiana nesse termo,
+busca bidirecional e a mesma etapa de suavização discreta. Em relação à variante
+1.7, a diferença central é que o peso não é escolhido por faixas manuais, mas
+calculado continuamente a partir da distância restante.
+
+\section{Variantes Não Implementadas}
+
+Nem todas as variantes discutidas na revisão foram implementadas. A variante
+1.1 \cite{shang2020improved} foi excluída dos experimentos porque sua
+contribuição principal não se limita à função heurística: ela também depende da
+identificação de pontos-chave próximos a obstáculos, da regeneração de
+subdiretrizes e de uma estratégia de passo variável. Essas etapas não fazem
+parte da implementação experimental e são necessárias para uma reprodução fiel
+do método.
+
+Foram deixadas de fora também a variante 2.6, que combina A* com uma estratégia
+gulosa para planejamento multiobjetivo, e as variantes baseadas em campo
+potencial artificial (Artificial Potential Field, APF), abordagem de janela
+dinâmica (Dynamic Window Approach, DWA), otimização por enxame de partículas
+(Particle Swarm Optimization, PSO), árvore aleatória de exploração rápida
+(Rapidly-exploring Random Tree, RRT), minimum snap e restrições cinemáticas.
+Essas abordagens exigem modelos dinâmicos, planejadores locais ou cenários
+multiobjetivo que fogem do recorte adotado aqui: comparar variantes de A* sobre
+mapas estáticos em grade.
+
+\section{Metodologia Experimental}
+
+
+Os testes foram realizados sobre pares de origem e destino selecionados
+manualmente em mapas top-down discretos derivados do jogo \textit{Baldur's Gate
+II}. A visualização interativa permite
+observar os caminhos produzidos pelas variantes durante a escolha dos pontos, o
+que ajuda a selecionar casos com corredores, desvios e obstáculos visualmente
+interessantes. Como essa seleção não é aleatória, os resultados caracterizam a
+amostra escolhida e não devem ser generalizados para todos os mapas do jogo.
+
+O benchmark contém 61 pares de origem e destino distribuídos por 28 mapas de
+\(512\times512\) células. Para cada par, foram executados o A* clássico e as
+variantes 1.3, 1.6, 1.7, 1.8 e 1.10. As métricas registradas foram: tempo de
+relógio, ciclos de CPU, nós expandidos, arestas relaxadas, nós inseridos na fila,
+maior tamanho da fila aberta, número de pontos do caminho, comprimento do
+caminho, razão entre esse comprimento e a distância reta, número de curvas e
+ângulos médio e máximo das curvas. Como os tempos são pequenos e dependem da
+máquina, eles devem ser interpretados mais como indicação prática do que como
+medição absoluta.
+
+\section{Resultados}
+
+
+A Tabela~\ref{tab:benchmark} resume os resultados médios do benchmark. As
+reduções são calculadas em relação ao A* clássico no mesmo par origem-destino e,
+em seguida, calcula-se a média somente entre os pares em que ambas as buscas
+encontraram um caminho. Valores positivos indicam redução em relação à base;
+valores negativos indicam aumento. A linha do A* apresenta valores absolutos,
+enquanto as demais apresentam variações percentuais.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Resultados médios do benchmark local em 61 pares origem-destino.}
+\label{tab:benchmark}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\hline
+Algoritmo & Encontrou & Tempo & Nós & Caminho & Curvas & Artigo \\
+          & caminho & médio & exp. & médio & médias & reporta \\
+\hline
+A* & 61/61 & 25,42 ms & 27730 & 643,33 & 52,21 & -- \\
+1.3 XiangRong & 61/61 & -6,7\% & -18,5\% & -2,1\% & -72,0\% & área 65\%, tempo 74,38\%, caminho 11,41\% \\
+1.6 Zhang & 61/61 & -18,9\% & -21,0\% & 1,9\% & 70,4\% & nós 71,17\%, tempo 49,9\%, caminho 3,13\%, angularidade 35,12\% \\
+1.7 Han e Li & 16/61 & 16,3\% & 65,3\% & 1,4\% & 65,4\% & nós 86,57\%, tempo 82,07\%, caminho sem mudança \\
+1.8 Yin & 61/61 & -12,2\% & -25,3\% & 3,0\% & 62,5\% & nós 52\%, tempo 49,4\%, caminho 3,7\% \\
+1.10 Zhang/Zhang & 61/61 & -2,5\% & 23,0\% & 2,5\% & 62,4\% & nós 48,31\%, tempo 20\%, caminho 6,6\% \\
+\hline
+\end{tabular}
+}
+\end{table}
+
+Nos casos em que encontraram uma rota, as variantes com suavização
+pós-processada produziram caminhos com menos curvas e, em geral, menor
+comprimento do que o A* clássico. Esse comportamento está de acordo com a direção
+esperada nos trabalhos 1.6, 1.7, 1.8 e 1.10, nos quais a suavização é parte
+importante do ganho prático. No entanto, o tempo de execução não seguiu a mesma
+tendência reportada na revisão para todas as variantes. Em 1.6 e 1.8, por
+exemplo, o benchmark local registrou aumento de tempo e de nós expandidos, apesar
+de produzir caminhos mais suaves.
+
+
+Essa diferença é esperada por alguns motivos. Primeiro, os artigos comparados na
+revisão usam mapas pequenos e controlados, como grades \(30\times30\),
+\(40\times40\), \(80\times80\) ou \(120\times120\), enquanto os testes deste
+trabalho usam mapas de jogos de \(512\times512\) células e com geometrias
+bastante irregulares.
+Segundo, algumas informações necessárias para reproduzir exatamente os métodos
+não estão disponíveis na revisão. No caso de 1.6, a adaptação de \(\lambda\) foi
+aproximada por densidade local de obstáculos. No caso de 1.7, os pesos de Han e
+Li foram aproximados por faixas, já que a tabela original de pesos não aparece
+na revisão. No caso de 1.8, \(\mu\) foi mantido constante. Terceiro, a suavização
+por linha de visão usada aqui reduz pontos redundantes, mas não é equivalente a
+uma curva de Bézier ou B-spline contínua.
+
+A variante 1.7 merece uma observação separada. Nos 16 casos em que encontrou um
+caminho, ela reduziu em média o tempo em 16,3\% e a quantidade de nós expandidos
+em 65,3\%, mas falhou nos outros 45 casos. Esse resultado combina com a limitação
+apontada pela própria revisão:
+ao restringir a busca às direções mais alinhadas ao vetor inicial entre origem e
+destino, o algoritmo pode ignorar passagens viáveis em mapas com obstáculos
+complexos. Assim, o bom desempenho numérico da variante deve ser lido com
+cuidado, pois parte dele vem justamente de explorar menos possibilidades.
+
+Já a variante 1.3 teve comportamento mais distante do reportado na literatura.
+Embora a revisão indique redução de área de busca, tempo e comprimento de
+caminho, no benchmark local ela aumentou tempo, nós expandidos, comprimento e
+quantidade de curvas. Uma hipótese plausível é que a penalização por distância à
+linha guia funciona melhor quando a rota real permanece próxima do segmento
+origem-destino. Em mapas de jogos, muitos caminhos exigem desvios longos, e a
+linha direta deixa de ser uma boa indicação geométrica.
+
+\section{Conclusão}
+
+Este trabalho comparou implementações de variantes do A* em mapas em grade com
+as tendências descritas na revisão usada como referência. No conjunto testado,
+o pós-processamento de suavização produziu caminhos mais curtos e com menos
+curvas, mas os ganhos de tempo e de nós expandidos relatados na literatura não
+foram reproduzidos de forma uniforme. Além disso, a restrição direcional da
+variante 1.7 comprometeu sua capacidade de encontrar caminhos, com sucesso em
+apenas 16 dos 61 casos. Os resultados mostram que diferenças de mapa, parâmetros
+e pós-processamento podem alterar substancialmente o comportamento observado.
+
+Como continuidade, seria interessante separar os benchmarks por tipo de caso,
+por exemplo mapas com corredores estreitos, grandes áreas abertas e obstáculos
+que exigem desvios longos. Também seria útil implementar com mais fidelidade as
+etapas geométricas ausentes, especialmente curvas Bézier/B-spline e as regras
+originais de ponderação de 1.6, 1.7 e 1.8. Dessa forma, a comparação deixaria de
+medir apenas uma adaptação prática das ideias e se aproximaria mais diretamente
+dos algoritmos descritos nos artigos originais.
+
+\bibliographystyle{sbc}
+\bibliography{sbc-template}
+
+\end{document}
