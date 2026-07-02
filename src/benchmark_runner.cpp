@@ -276,12 +276,20 @@ int main(int argc, char *argv[])
     }
 
     const std::vector<Algorithm> algorithms = {
-        {"a_star", AStar::a_star},
-        {"xiangrong_1_3", AStar::xiangrong_a_star},
-        {"zhang_1_6", AStar::zhang_a_star},
-        {"han_li_1_7", AStar::han_li_a_star},
-        {"yin_1_8", AStar::yin_a_star},
-        {"yuanyuan_miao_1_10", AStar::yuanyuan_miao_a_star},
+        {"dijkstra", [](const Grid<int> &grid, Cell start, Cell finish)
+         { return AStar::dijkstra(grid, start, finish); }},
+        {"a_star", [](const Grid<int> &grid, Cell start, Cell finish)
+         { return AStar::a_star(grid, start, finish); }},
+        {"xiangrong_1_3", [](const Grid<int> &grid, Cell start, Cell finish)
+         { return AStar::xiangrong_a_star(grid, start, finish); }},
+        {"zhang_1_6", [](const Grid<int> &grid, Cell start, Cell finish)
+         { return AStar::zhang_a_star(grid, start, finish); }},
+        {"han_li_1_7", [](const Grid<int> &grid, Cell start, Cell finish)
+         { return AStar::han_li_a_star(grid, start, finish); }},
+        {"yin_1_8", [](const Grid<int> &grid, Cell start, Cell finish)
+         { return AStar::yin_a_star(grid, start, finish); }},
+        {"yuanyuan_miao_1_10", [](const Grid<int> &grid, Cell start, Cell finish)
+         { return AStar::yuanyuan_miao_a_star(grid, start, finish); }},
     };
 
     std::ofstream results(RESULTS_PATH);

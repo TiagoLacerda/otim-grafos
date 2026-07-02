@@ -23,7 +23,7 @@ namespace
     constexpr const char *MAPPINGS_PATH = "assets/benchmark_points.csv";
     constexpr Cell NO_ENDPOINT = {-1, -1};
     constexpr float PATH_THICKNESS = 1.0f;
-    constexpr int ALGORITHM_COUNT = 6;
+    constexpr int ALGORITHM_COUNT = 7;
     constexpr std::array<Color, ALGORITHM_COUNT> PATH_COLORS = {
         Color{70, 120, 255, 220},
         Color{70, 230, 120, 220},
@@ -31,6 +31,7 @@ namespace
         Color{255, 70, 70, 220},
         Color{220, 110, 255, 220},
         Color{120, 255, 210, 220},
+        Color{255, 145, 45, 220},
     };
     constexpr std::array<const char *, ALGORITHM_COUNT> PATH_LABELS = {
         "A*",
@@ -39,14 +40,16 @@ namespace
         "1.7 Han and Li",
         "1.8 Yin",
         "1.10 Zhang/Zhang",
+        "Dijkstra",
     };
     constexpr std::array<float, ALGORITHM_COUNT> PATH_OFFSETS = {
-        -0.15f,
-        -0.09f,
-        -0.03f,
-        0.03f,
-        0.09f,
-        0.15f,
+        -0.18f,
+        -0.12f,
+        -0.06f,
+        0.0f,
+        0.06f,
+        0.12f,
+        0.18f,
     };
 
     bool is_endpoint_placed(Cell endpoint)
@@ -288,6 +291,7 @@ int main(int argc, char *argv[])
         paths[3] = AStar::han_li_a_star(*grid, start, finish).path;
         paths[4] = AStar::yin_a_star(*grid, start, finish).path;
         paths[5] = AStar::yuanyuan_miao_a_star(*grid, start, finish).path;
+        paths[6] = AStar::dijkstra(*grid, start, finish).path;
     };
 
     auto save_current_mapping = [&]()

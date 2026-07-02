@@ -26,12 +26,13 @@ def convert(source, destination):
 
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
            f'viewBox="0 0 {width} {height}" shape-rendering="crispEdges">'
-           f'<path d="{"".join(runs)}"/></svg>\n')
+           f'<rect width="{width}" height="{height}" fill="#000"/>'
+           f'<path d="{"".join(runs)}" fill="#fff"/></svg>\n')
     destination.write_text(svg, encoding="utf-8")
 
 
 root = Path(__file__).resolve().parents[1]
-source_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "assets/datasets/bgmaps-map"
+source_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "assets/datasets/bg512-map"
 output_dir = Path(sys.argv[2]) if len(sys.argv) > 2 else source_dir.with_name(source_dir.name.removesuffix("-map") + "-svg")
 output_dir.mkdir(parents=True, exist_ok=True)
 maps = sorted(source_dir.glob("*.map"))

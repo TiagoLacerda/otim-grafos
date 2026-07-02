@@ -4,7 +4,8 @@ Implementação e comparação de variantes do A* em mapas de grade.
 
 ## Requisitos e compilação
 
-Requer GNU Make, g++ e raylib instalada em `C:/raylib/raylib/src`.
+Requer GNU Make, g++ e raylib instalada em `C:/raylib/raylib/src`. A gravação
+das animações também requer `ffmpeg` disponível no `PATH`.
 
 ```powershell
 make build benchmark_mapper benchmark_runner benchmark_reader
@@ -27,7 +28,15 @@ make tests
 
 Recebe um mapa no formato Moving AI. Use `W` para desenhar obstáculos, `X` para
 apagar, `S`/`E` para posicionar origem/destino, o botão do meio para mover a
-câmera e a roda do mouse para alterar a ampliação.
+câmera e a roda do mouse para alterar a ampliação. Use as setas esquerda e
+direita para alternar o algoritmo exibido; o caminho aparece em células sólidas
+e a área expandida desaparece gradualmente. A seleção inclui Dijkstra, A*
+clássico e as cinco variantes estudadas. Com A* selecionado, use as setas para
+cima e para baixo para alternar entre as heurísticas Manhattan, Euclidiana e
+Octile. Manhattan usa vizinhança de 4 conexões; Euclidiana e Octile usam 8, e
+Dijkstra usa 4. Pressione `R` para reiniciar e gravar a expansão selecionada em
+um MP4
+com as dimensões exatas do mapa; os vídeos são salvos em `recordings/`.
 
 ### Seleção dos pares do teste de desempenho
 

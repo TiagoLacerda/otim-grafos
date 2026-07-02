@@ -175,6 +175,8 @@ namespace
 
     std::string display_name(const std::string &algorithm)
     {
+        if (algorithm == "dijkstra")
+            return "Dijkstra";
         if (algorithm == "a_star")
             return "A*";
         if (algorithm == "xiangrong_1_3")

@@ -1,7 +1,6 @@
 #include "a_star.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -25,9 +24,14 @@ bool AStar::is_blocked(const Grid<int> &grid, int index)
     return grid[index] == BLOCKED;
 }
 
-float AStar::movement_cost(int from_i, int from_j, int to_i, int to_j)
+float AStar::movement_cost(Connectivity connectivity, int from_i, int from_j, int to_i, int to_j)
 {
-    return (from_i != to_i && from_j != to_j) ? SQRT_2 : 1.0f;
+    if (connectivity == Connectivity::Eight && is_diagonal_move(from_i, from_j, to_i, to_j))
+    {
+        return SQRT_2;
+    }
+
+    return 1.0f;
 }
 
 bool AStar::is_diagonal_move(int from_i, int from_j, int to_i, int to_j)
@@ -241,9 +245,9 @@ bool AStar::has_line_of_sight(const Grid<int> &grid, Cell start, Cell finish)
     }
 }
 
-Path AStar::smooth_path(const Grid<int> &grid, const Path &path)
+Path AStar::smooth_path(const Grid<int> &grid, const Path &path, Connectivity connectivity)
 {
-    if (path.size() < 3)
+    if (path.size() < 3 || connectivity == Connectivity::Four)
     {
         return path;
     }
@@ -269,7 +273,7 @@ Path AStar::smooth_path(const Grid<int> &grid, const Path &path)
     return smoothed;
 }
 
-std::vector<std::vector<int>> AStar::compute_neighborhood_map(const Grid<int> &grid)
+std::vector<std::vector<int>> AStar::compute_neighborhood_map(const Grid<int> &grid, Connectivity connectivity)
 {
     std::vector<std::vector<int>> result(grid.n * grid.m);
 
@@ -295,7 +299,9 @@ std::vector<std::vector<int>> AStar::compute_neighborhood_map(const Grid<int> &g
 
             int index = grid.to_index(i, j);
 
-            for (int k = 0; k < 8; ++k)
+            const int direction_count = connectivity == Connectivity::Four ? 4 : 8;
+
+            for (int k = 0; k < direction_count; ++k)
             {
                 int ni = i + directions[k][0];
                 int nj = j + directions[k][1];
@@ -311,11 +317,13 @@ std::vector<std::vector<int>> AStar::compute_neighborhood_map(const Grid<int> &g
     return result;
 }
 
-std::vector<std::vector<int>> AStar::compute_neighborhood_map_directional(const Grid<int> &grid, Cell start, Cell finish)
+std::vector<std::vector<int>> AStar::compute_neighborhood_map_directional(
+    const Grid<int> &grid,
+    Cell start,
+    Cell finish,
+    Connectivity connectivity)
 {
     std::vector<std::vector<int>> result(grid.n * grid.m);
-
-    std::array<std::pair<float, int>, 8> ranked_directions;
 
     constexpr int directions[8][2] = {
         {-1, 0},
@@ -332,18 +340,24 @@ std::vector<std::vector<int>> AStar::compute_neighborhood_map_directional(const 
     const float goal_j = static_cast<float>(finish.j - start.j);
     const float goal_length = std::sqrt(goal_i * goal_i + goal_j * goal_j);
 
-    for (int k = 0; k < 8; ++k)
+    const int direction_count = connectivity == Connectivity::Four ? 4 : 8;
+    std::vector<std::pair<float, int>> ranked_directions;
+    ranked_directions.reserve(direction_count);
+
+    for (int k = 0; k < direction_count; ++k)
     {
         const float direction_i = static_cast<float>(directions[k][0]);
         const float direction_j = static_cast<float>(directions[k][1]);
         const float direction_length = std::sqrt(direction_i * direction_i + direction_j * direction_j);
         const float alignment = goal_length > 0.0f ? (goal_i * direction_i + goal_j * direction_j) / (goal_length * direction_length) : 1.0f;
 
-        ranked_directions[k] = {alignment, k};
+        ranked_directions.push_back({alignment, k});
     }
 
     std::sort(ranked_directions.begin(), ranked_directions.end(), [](auto a, auto b)
               { return a.first > b.first; });
+
+    const int retained_direction_count = std::min(5, direction_count);
 
     for (int i = 0; i < grid.n; ++i)
     {
@@ -356,7 +370,7 @@ std::vector<std::vector<int>> AStar::compute_neighborhood_map_directional(const 
 
             int index = grid.to_index(i, j);
 
-            for (int r = 0; r < 5; ++r)
+            for (int r = 0; r < retained_direction_count; ++r)
             {
                 int k = ranked_directions[r].second;
                 int ni = i + directions[k][0];
@@ -394,11 +408,18 @@ Path AStar::a_star_search(
     Cell finish,
     const PriorityScore &priority_score,
     const std::vector<std::vector<int>> &neighborhood,
-    SearchStats *stats)
+    Connectivity connectivity,
+    SearchStats *stats,
+    Path *expanded_cells)
 {
     if (stats)
     {
         *stats = {};
+    }
+
+    if (expanded_cells)
+    {
+        expanded_cells->clear();
     }
 
     if (grid.n == 0 || grid.m == 0 || !grid.in_bounds(start.i, start.j) || !grid.in_bounds(finish.i, finish.j))
@@ -459,6 +480,11 @@ Path AStar::a_star_search(
 
         closed[cell] = 1;
 
+        if (expanded_cells)
+        {
+            expanded_cells->push_back(grid.to_cell(cell));
+        }
+
         if (stats)
         {
             stats->expanded_nodes += 1;
@@ -474,7 +500,7 @@ Path AStar::a_star_search(
             auto [ci, cj] = grid.to_cell(cell);
             auto [ni, nj] = grid.to_cell(neighbor);
 
-            float tentative = g_score[cell] + movement_cost(ci, cj, ni, nj);
+            float tentative = g_score[cell] + movement_cost(connectivity, ci, cj, ni, nj);
 
             if (tentative < g_score[neighbor])
             {
@@ -510,11 +536,18 @@ Path AStar::bidirectional_a_star_search(
     const PriorityScore &forward_priority_score,
     const PriorityScore &backward_priority_score,
     const std::vector<std::vector<int>> &neighborhood,
-    SearchStats *stats)
+    Connectivity connectivity,
+    SearchStats *stats,
+    Path *expanded_cells)
 {
     if (stats)
     {
         *stats = {};
+    }
+
+    if (expanded_cells)
+    {
+        expanded_cells->clear();
     }
 
     if (grid.n == 0 || grid.m == 0 || !grid.in_bounds(start.i, start.j) || !grid.in_bounds(finish.i, finish.j))
@@ -532,6 +565,11 @@ Path AStar::bidirectional_a_star_search(
 
     if (start_index == finish_index)
     {
+        if (expanded_cells)
+        {
+            expanded_cells->push_back(start);
+        }
+
         return {start};
     }
 
@@ -610,6 +648,11 @@ Path AStar::bidirectional_a_star_search(
 
             closed[cell] = 1;
 
+            if (expanded_cells)
+            {
+                expanded_cells->push_back(grid.to_cell(cell));
+            }
+
             if (stats)
             {
                 stats->expanded_nodes += 1;
@@ -625,7 +668,7 @@ Path AStar::bidirectional_a_star_search(
                 auto [ci, cj] = grid.to_cell(cell);
                 auto [ni, nj] = grid.to_cell(neighbor);
 
-                float tentative = g_score[cell] + movement_cost(ci, cj, ni, nj);
+                float tentative = g_score[cell] + movement_cost(connectivity, ci, cj, ni, nj);
 
                 if (tentative < g_score[neighbor])
                 {
@@ -705,28 +748,60 @@ Path AStar::bidirectional_a_star_search(
     return path;
 }
 
-AStar::SearchResult AStar::a_star(const Grid<int> &grid, Cell start, Cell finish)
+AStar::SearchResult AStar::dijkstra(
+    const Grid<int> &grid,
+    Cell start,
+    Cell finish,
+    bool record_expanded_cells,
+    Connectivity connectivity)
 {
-    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map(grid);
+    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map(grid, connectivity);
+    const PriorityScore priority_score = [](int, float path_cost)
+    {
+        return path_cost;
+    };
 
-    auto priority_score = [&](int index, float path_cost)
+    SearchResult result;
+    Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
+    result.path = a_star_search(grid, start, finish, priority_score, neighborhood, connectivity, &result.stats, expanded_cells);
+
+    return result;
+}
+
+AStar::SearchResult AStar::a_star(
+    const Grid<int> &grid,
+    Cell start,
+    Cell finish,
+    bool record_expanded_cells,
+    Heuristic heuristic,
+    Connectivity connectivity)
+{
+    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map(grid, connectivity);
+
+    auto priority_score = [&, heuristic](int index, float path_cost)
     {
         const float g = path_cost;
-        const float h = heuristic_distance(grid, index, finish, Heuristic::Octile);
+        const float h = heuristic_distance(grid, index, finish, heuristic);
         const float f = g + h;
 
         return f;
     };
 
     SearchResult result;
-    result.path = a_star_search(grid, start, finish, priority_score, neighborhood, &result.stats);
+    Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
+    result.path = a_star_search(grid, start, finish, priority_score, neighborhood, connectivity, &result.stats, expanded_cells);
 
     return result;
 }
 
-AStar::SearchResult AStar::xiangrong_a_star(const Grid<int> &grid, Cell start, Cell finish)
+AStar::SearchResult AStar::xiangrong_a_star(
+    const Grid<int> &grid,
+    Cell start,
+    Cell finish,
+    bool record_expanded_cells,
+    Connectivity connectivity)
 {
-    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map(grid);
+    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map(grid, connectivity);
 
     auto forward_priority_score = [&](int index, float path_cost)
     {
@@ -749,14 +824,20 @@ AStar::SearchResult AStar::xiangrong_a_star(const Grid<int> &grid, Cell start, C
     };
 
     SearchResult result;
-    result.path = bidirectional_a_star_search(grid, start, finish, forward_priority_score, backward_priority_score, neighborhood, &result.stats);
+    Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
+    result.path = bidirectional_a_star_search(grid, start, finish, forward_priority_score, backward_priority_score, neighborhood, connectivity, &result.stats, expanded_cells);
 
     return result;
 }
 
-AStar::SearchResult AStar::zhang_a_star(const Grid<int> &grid, Cell start, Cell finish)
+AStar::SearchResult AStar::zhang_a_star(
+    const Grid<int> &grid,
+    Cell start,
+    Cell finish,
+    bool record_expanded_cells,
+    Connectivity connectivity)
 {
-    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map(grid);
+    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map(grid, connectivity);
 
     auto forward_priority_score = [&](int index, float path_cost)
     {
@@ -785,15 +866,24 @@ AStar::SearchResult AStar::zhang_a_star(const Grid<int> &grid, Cell start, Cell 
     };
 
     SearchResult result;
-    result.path = smooth_path(grid, bidirectional_a_star_search(grid, start, finish, forward_priority_score, backward_priority_score, neighborhood, &result.stats));
+    Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
+    result.path = smooth_path(
+        grid,
+        bidirectional_a_star_search(grid, start, finish, forward_priority_score, backward_priority_score, neighborhood, connectivity, &result.stats, expanded_cells),
+        connectivity);
 
     return result;
 }
 
-AStar::SearchResult AStar::han_li_a_star(const Grid<int> &grid, Cell start, Cell finish)
+AStar::SearchResult AStar::han_li_a_star(
+    const Grid<int> &grid,
+    Cell start,
+    Cell finish,
+    bool record_expanded_cells,
+    Connectivity connectivity)
 {
     const float R = heuristic_distance(grid, grid.to_index(start.i, start.j), finish, Heuristic::Octile);
-    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map_directional(grid, start, finish);
+    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map_directional(grid, start, finish, connectivity);
 
     auto priority_score = [&](int index, float path_cost)
     {
@@ -806,14 +896,23 @@ AStar::SearchResult AStar::han_li_a_star(const Grid<int> &grid, Cell start, Cell
     };
 
     SearchResult result;
-    result.path = smooth_path(grid, a_star_search(grid, start, finish, priority_score, neighborhood, &result.stats));
+    Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
+    result.path = smooth_path(
+        grid,
+        a_star_search(grid, start, finish, priority_score, neighborhood, connectivity, &result.stats, expanded_cells),
+        connectivity);
 
     return result;
 }
 
-AStar::SearchResult AStar::yin_a_star(const Grid<int> &grid, Cell start, Cell finish)
+AStar::SearchResult AStar::yin_a_star(
+    const Grid<int> &grid,
+    Cell start,
+    Cell finish,
+    bool record_expanded_cells,
+    Connectivity connectivity)
 {
-    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map(grid);
+    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map(grid, connectivity);
 
     auto forward_priority_score = [&](int index, float path_cost)
     {
@@ -838,15 +937,24 @@ AStar::SearchResult AStar::yin_a_star(const Grid<int> &grid, Cell start, Cell fi
     };
 
     SearchResult result;
-    result.path = smooth_path(grid, bidirectional_a_star_search(grid, start, finish, forward_priority_score, backward_priority_score, neighborhood, &result.stats));
+    Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
+    result.path = smooth_path(
+        grid,
+        bidirectional_a_star_search(grid, start, finish, forward_priority_score, backward_priority_score, neighborhood, connectivity, &result.stats, expanded_cells),
+        connectivity);
 
     return result;
 }
 
-AStar::SearchResult AStar::yuanyuan_miao_a_star(const Grid<int> &grid, Cell start, Cell finish)
+AStar::SearchResult AStar::yuanyuan_miao_a_star(
+    const Grid<int> &grid,
+    Cell start,
+    Cell finish,
+    bool record_expanded_cells,
+    Connectivity connectivity)
 {
     const float R = heuristic_distance(grid, grid.to_index(start.i, start.j), finish, Heuristic::Euclidean);
-    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map(grid);
+    const std::vector<std::vector<int>> neighborhood = compute_neighborhood_map(grid, connectivity);
 
     auto forward_priority_score = [&](int index, float path_cost)
     {
@@ -869,7 +977,11 @@ AStar::SearchResult AStar::yuanyuan_miao_a_star(const Grid<int> &grid, Cell star
     };
 
     SearchResult result;
-    result.path = smooth_path(grid, bidirectional_a_star_search(grid, start, finish, forward_priority_score, backward_priority_score, neighborhood, &result.stats));
+    Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
+    result.path = smooth_path(
+        grid,
+        bidirectional_a_star_search(grid, start, finish, forward_priority_score, backward_priority_score, neighborhood, connectivity, &result.stats, expanded_cells),
+        connectivity);
 
     return result;
 }

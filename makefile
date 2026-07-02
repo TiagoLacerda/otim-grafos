@@ -19,6 +19,8 @@ build:
 tests:
 	g++ \
 	src/test.cpp \
+	src/a_star/a_star.cpp \
+	src/a_star/a_star.test.cpp \
 	src/cell/cell.cpp \
 	src/grid/grid_io.cpp \
 	src/grid/grid_utils.cpp \
