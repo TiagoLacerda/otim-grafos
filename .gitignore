@@ -34,3 +34,8 @@
 # Misc
 /*.txt
 /*.json
+
+/assets/datasets/bg512-png/
+/assets/datasets/bg512-svg/
+/assets/datasets/bgmaps-png/
+/assets/datasets/bgmaps-svg/
