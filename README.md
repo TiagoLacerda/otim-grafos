@@ -35,8 +35,9 @@ clássico e as cinco variantes estudadas. Com A* selecionado, use as setas para
 cima e para baixo para alternar entre as heurísticas Manhattan, Euclidiana e
 Octile. Manhattan usa vizinhança de 4 conexões; Euclidiana e Octile usam 8, e
 Dijkstra usa 4. Pressione `R` para reiniciar e gravar a expansão selecionada em
-um MP4
-com as dimensões exatas do mapa; os vídeos são salvos em `recordings/`.
+um MP4 com as dimensões exatas do mapa; os vídeos são salvos em `recordings/`.
+Durante a expansão, o caminho aparece sem suavização e é substituído pela versão
+suavizada quando a busca termina.
 
 ### Seleção dos pares do teste de desempenho
 

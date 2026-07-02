@@ -765,6 +765,11 @@ AStar::SearchResult AStar::dijkstra(
     Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
     result.path = a_star_search(grid, start, finish, priority_score, neighborhood, connectivity, &result.stats, expanded_cells);
 
+    if (record_expanded_cells)
+    {
+        result.unsmoothed_path = result.path;
+    }
+
     return result;
 }
 
@@ -790,6 +795,11 @@ AStar::SearchResult AStar::a_star(
     SearchResult result;
     Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
     result.path = a_star_search(grid, start, finish, priority_score, neighborhood, connectivity, &result.stats, expanded_cells);
+
+    if (record_expanded_cells)
+    {
+        result.unsmoothed_path = result.path;
+    }
 
     return result;
 }
@@ -826,6 +836,11 @@ AStar::SearchResult AStar::xiangrong_a_star(
     SearchResult result;
     Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
     result.path = bidirectional_a_star_search(grid, start, finish, forward_priority_score, backward_priority_score, neighborhood, connectivity, &result.stats, expanded_cells);
+
+    if (record_expanded_cells)
+    {
+        result.unsmoothed_path = result.path;
+    }
 
     return result;
 }
@@ -867,10 +882,22 @@ AStar::SearchResult AStar::zhang_a_star(
 
     SearchResult result;
     Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
-    result.path = smooth_path(
+    Path unsmoothed_path = bidirectional_a_star_search(
         grid,
-        bidirectional_a_star_search(grid, start, finish, forward_priority_score, backward_priority_score, neighborhood, connectivity, &result.stats, expanded_cells),
-        connectivity);
+        start,
+        finish,
+        forward_priority_score,
+        backward_priority_score,
+        neighborhood,
+        connectivity,
+        &result.stats,
+        expanded_cells);
+    result.path = smooth_path(grid, unsmoothed_path, connectivity);
+
+    if (record_expanded_cells)
+    {
+        result.unsmoothed_path = std::move(unsmoothed_path);
+    }
 
     return result;
 }
@@ -897,10 +924,21 @@ AStar::SearchResult AStar::han_li_a_star(
 
     SearchResult result;
     Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
-    result.path = smooth_path(
+    Path unsmoothed_path = a_star_search(
         grid,
-        a_star_search(grid, start, finish, priority_score, neighborhood, connectivity, &result.stats, expanded_cells),
-        connectivity);
+        start,
+        finish,
+        priority_score,
+        neighborhood,
+        connectivity,
+        &result.stats,
+        expanded_cells);
+    result.path = smooth_path(grid, unsmoothed_path, connectivity);
+
+    if (record_expanded_cells)
+    {
+        result.unsmoothed_path = std::move(unsmoothed_path);
+    }
 
     return result;
 }
@@ -938,10 +976,22 @@ AStar::SearchResult AStar::yin_a_star(
 
     SearchResult result;
     Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
-    result.path = smooth_path(
+    Path unsmoothed_path = bidirectional_a_star_search(
         grid,
-        bidirectional_a_star_search(grid, start, finish, forward_priority_score, backward_priority_score, neighborhood, connectivity, &result.stats, expanded_cells),
-        connectivity);
+        start,
+        finish,
+        forward_priority_score,
+        backward_priority_score,
+        neighborhood,
+        connectivity,
+        &result.stats,
+        expanded_cells);
+    result.path = smooth_path(grid, unsmoothed_path, connectivity);
+
+    if (record_expanded_cells)
+    {
+        result.unsmoothed_path = std::move(unsmoothed_path);
+    }
 
     return result;
 }
@@ -978,10 +1028,22 @@ AStar::SearchResult AStar::yuanyuan_miao_a_star(
 
     SearchResult result;
     Path *expanded_cells = record_expanded_cells ? &result.expanded_cells : nullptr;
-    result.path = smooth_path(
+    Path unsmoothed_path = bidirectional_a_star_search(
         grid,
-        bidirectional_a_star_search(grid, start, finish, forward_priority_score, backward_priority_score, neighborhood, connectivity, &result.stats, expanded_cells),
-        connectivity);
+        start,
+        finish,
+        forward_priority_score,
+        backward_priority_score,
+        neighborhood,
+        connectivity,
+        &result.stats,
+        expanded_cells);
+    result.path = smooth_path(grid, unsmoothed_path, connectivity);
+
+    if (record_expanded_cells)
+    {
+        result.unsmoothed_path = std::move(unsmoothed_path);
+    }
 
     return result;
 }

@@ -35,6 +35,7 @@ public:
     struct SearchResult
     {
         Path path;
+        Path unsmoothed_path;
         Path expanded_cells;
         SearchStats stats;
     };

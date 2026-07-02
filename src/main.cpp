@@ -225,7 +225,7 @@ int main(int argc, char *argv[])
             start,
             finish,
             RECORD_EXPANDED_CELLS,
-            AStar::Connectivity::Four);
+            AStar::Connectivity::Eight);
     };
 
     auto place_endpoint = [&](Cell &endpoint, int endpoint_value, int i, int j)
@@ -399,6 +399,19 @@ int main(int argc, char *argv[])
         "dijkstra",
     };
 
+    auto displayed_path = [&]() -> const Path &
+    {
+        const AStar::SearchResult &result = search_results[selected_algorithm];
+        const bool expansion_complete = expansion_cursor >= result.expanded_cells.size();
+
+        if (!expansion_complete && !result.unsmoothed_path.empty())
+        {
+            return result.unsmoothed_path;
+        }
+
+        return result.path;
+    };
+
     auto draw_scene = [&]()
     {
         draw_grid_texture();
@@ -407,7 +420,7 @@ int main(int argc, char *argv[])
         path_color.a = 255;
 
         draw_expansion_heat(PATH_COLORS[selected_algorithm]);
-        draw_path(search_results[selected_algorithm].path, path_color);
+        draw_path(displayed_path(), path_color);
         draw_endpoints();
     };
 
@@ -530,6 +543,7 @@ int main(int argc, char *argv[])
         constexpr int x = 12;
         constexpr int swatchSize = 10;
         const AStar::SearchResult &result = search_results[selected_algorithm];
+        const Path &path = displayed_path();
         const char *heuristic_label = selected_algorithm == 0
                                           ? HEURISTIC_LABELS[selected_heuristic]
                                           : selected_algorithm == ALGORITHM_COUNT - 1 ? "none"
@@ -548,7 +562,7 @@ int main(int argc, char *argv[])
                 heuristic_label,
                 connectivity_label,
                 result.stats.expanded_nodes,
-                static_cast<int>(result.path.size())),
+                static_cast<int>(path.size())),
             x,
             56,
             14,

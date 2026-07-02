@@ -17,6 +17,7 @@ TEST_CASE("Dijkstra finds an optimal diagonal path and records its expansion")
     REQUIRE(dijkstra.path.size() == 5);
     CHECK(dijkstra.path.front() == start);
     CHECK(dijkstra.path.back() == finish);
+    CHECK(dijkstra.unsmoothed_path == dijkstra.path);
     CHECK(dijkstra.expanded_cells.front() == start);
     CHECK(dijkstra.expanded_cells.back() == finish);
     CHECK(dijkstra.stats.expanded_nodes == static_cast<int>(dijkstra.expanded_cells.size()));
@@ -53,6 +54,29 @@ TEST_CASE("Classic A* supports each visualizer heuristic")
         CHECK((result.path.back() == Cell{4, 4}));
         CHECK_FALSE(result.expanded_cells.empty());
     }
+}
+
+TEST_CASE("Visualization data retains paths before smoothing")
+{
+    Grid<int> grid(5, 5, 0);
+    const AStar::SearchResult recorded = AStar::zhang_a_star(
+        grid,
+        {0, 0},
+        {4, 4},
+        true,
+        AStar::Connectivity::Eight);
+    const AStar::SearchResult unrecorded = AStar::zhang_a_star(
+        grid,
+        {0, 0},
+        {4, 4},
+        false,
+        AStar::Connectivity::Eight);
+
+    REQUIRE_FALSE(recorded.unsmoothed_path.empty());
+    CHECK(recorded.unsmoothed_path.front() == recorded.path.front());
+    CHECK(recorded.unsmoothed_path.back() == recorded.path.back());
+    CHECK(recorded.unsmoothed_path.size() > recorded.path.size());
+    CHECK(unrecorded.unsmoothed_path.empty());
 }
 
 TEST_CASE("Connectivity controls diagonal movement for every search entrypoint")
